@@ -7,10 +7,24 @@
 
 import SwiftUI
 
+enum Kat {
+    case sport(SportKat)
+}
+
+enum SportKat {
+    case nogomet
+}
+
+// HW1 (model): Novinski članak treba biti vlastiti tip (`struct`), a ne enum s hardkodiranim slučajevima.
 enum Sadrzaj: Int, Identifiable, CaseIterable {
+    // HW1 (model): Tražena polja članka: naslov, opis/sažetak, sadržaj (puni tekst), URL fotografije, vrijeme objave.
+    // HW1 (model): Autor je opcionalan (`String?`), a ovdje je uvijek prisutan.
+    // HW1 (model): Nedostaju ocjene i "prosječna ocjena dostupna u svakom trenutku" (computed property nad poljem ocjena).
     case a = 1, b = 2, c = 3, d = 4, e = 5
     var id: Int { rawValue }
-    
+
+    // HW1 (kategorije): Kategorija i podkategorija trebaju imati ograničen skup vrijednosti (enum),
+    // i model treba onemogućiti nekonzistentne kombinacije (npr. lifestyle + nogomet - enum s associated types).
     var kategorija: String {
         switch self {
         case .a: return "Sport - Nogomet"
@@ -60,7 +74,9 @@ enum Sadrzaj: Int, Identifiable, CaseIterable {
         case .e: return "Istrazivanje 50 europskih gradova utvrdilo da Osjecani popiju prosj..."
         }
     }
-    
+
+    // HW1 (UI): Naslov treba mijenjati boju ovisno o kategoriji.
+    // To je dobro smjestiti u model kategorije (npr. `Category.color`) umjesto mapiranja "po članku".
     var boja: Color {
         switch self {
         case .a: return .orange
@@ -84,6 +100,8 @@ struct Clanak1 : View {
     var body: some View {
         HStack {
             ZStack {
+                // HW1 (UI): U listi bi sve thumbnail slike trebale imati konzistentnu veličinu/omjer,
+                // da redci izgledaju ujednačeno (npr. fiksni frame + scaledToFill + clipping).
                 Image(sadrzaj.slika)
                     .resizable()
                     .scaledToFit()
@@ -107,6 +125,9 @@ struct Clanak1 : View {
                     .background(sadrzaj.boja.opacity(0.3))
                     .cornerRadius(10)
 
+                // HW1 (UI): Tekstualni dio članka treba biti poravnan ulijevo i zauzimati punu širinu.
+                // Također dodaj ograničenja teksta (npr. `lineLimit`, `multilineTextAlignment`, `minimumScaleFactor`)
+                // kako bi izgled ostao stabilan za kratke i jako duge naslove/sažetke.
                 Text(sadrzaj.naslov)
                     .font(.title3)
                     .bold()
@@ -130,7 +151,7 @@ struct Clanak2 :View {
     
     var body: some View {
         ScrollView {
-            VStack {
+            VStack(alignment: .leading) {
                 Image(sadrzaj.slika)
                     .resizable()
                     .scaledToFit()
@@ -162,6 +183,7 @@ struct Clanak2 :View {
 struct WordleRed :View {
     var rijec: String
     var tocna: Array<String.Element>
+    // HW2 (wordle): Boju kvadrata je čišće računati preko funkcije `color(at:)` umjesto spremanja i mutiranja polja boja.
     var boja = [Color.gray, Color.gray, Color.gray, Color.gray, Color.gray]
     
     var jedan: String
@@ -169,12 +191,17 @@ struct WordleRed :View {
     var tri: String
     var cetiri: String
     var pet: String
-    
-    
+
+    func boja(za index: Int) -> Color {
+
+    }
+
     init(rijec: String, tocna: Array<String.Element>) {
         self.rijec = rijec
         self.tocna = tocna
-        
+
+        // HW2 (wordle): U `init`-u je bolje izbjegavati ovako opsežnu logiku.
+        // Poanta savjeta iz zadatka je izdvojiti izračun boja u pomoćnu funkciju (npr. `color(at:)`)
         var index = rijec.index(rijec.startIndex, offsetBy: 0)
         jedan = String(rijec[index])
         if (tocna.contains(jedan)) {
@@ -250,13 +277,35 @@ struct WordleRed :View {
 struct ContentView: View {
         
     @State var selected: Sadrzaj?
+
+    // HW2 (read/unread): Pročitanost ne bi trebala ovisiti o fiksnom indeksu u arrayu.
+    // Stabilnije je pratiti npr. `Set<Article.ID>` (ID-e pročitnih članaka), jer broj/raspored članaka može rasti ili se promijeniti.
     @State var neprocitan = [true, true, true, true, true]
         
     @State var rijec = ""
     @State var rijeci = [""]
+
+    // HW2 (wordle): Rješenje igrice može biti običan `String` (npr. "ormar"), nije nužno spremati kao `[Character]`.
+    // Preporuka: popis mogućih rješenja držati kao statičku listu stringova (npr. `static let possibleSolutions = ["ormar", ...]`)
+    // i pri pokretanju igre odabrati `randomElement()`.
+    //
+    // Za dohvat slova na poziciji koristi se ekstenzija nad `String` (pa možeš pisati `word[0]`, `word[1]`, ...):
+    // extension String {
+    //     subscript(_ i: Int) -> Character {
+    //         self[index(startIndex, offsetBy: i)]
+    //     }
+    // }
+    // Napomena: ovu subscript metodu ne smiješ zvati s indeksom koji ne postoji (inače app crash-a) → uvijek provjeri granice.
     let tocne = [Array("ormar"), Array("panda"), Array("patka"), Array("ptica")]
     let trenutna = Int.random(in:0..<4)
     @State var index: String.Index?
+
+    // HW2 (wordle input): Držati `jedan/dva/tri/cetiri/pet` kao zaseban `@State` je neodrživo jer logika ovisi o točnom broju slova (5).
+    // Ako sutra promijeniš pravilo igre (npr. 6 ili 7 slova), moraš dodavati nove varijable, novu logiku i duplicirani UI na više mjesta.
+    //
+    // Održiv pristup: imaj jedan izvor istine (`@State var rijec`) i iz njega renderiraj kvadrate dinamički (ForEach + indeksiranje kroz ekstenziju).
+    // Prikaz "trenutnog unosa" treba biti zasebna View komponenta koja prima `@Binding` na cijeli unos,
+    // prikazuje N kvadrata (N = duljina riječi/pravilo igre) i briše slovo na dodir (npr. `remove(at:)`) bez 5 kopija skoro istog koda.
     @State var jedan = ""
     @State var dva = ""
     @State var tri = ""
@@ -266,12 +315,16 @@ struct ContentView: View {
     var body: some View {
         TabView {
             Tab("Vijesti", systemImage: "newspaper") {
+                // Style/readability: Duboko ugniježđen kod postaje teško čitljiv.
+                // Probaj izdvojiti pod-viewe (lista, redak, detalj) u zasebne `View` strukture.
                 NavigationStack {
                     ScrollView {
                         VStack {
                             ForEach(Sadrzaj.allCases) { clanak in
                                 Button {
                                     selected = clanak
+                                    // HW2 (read/unread): Oslanjanje na `rawValue - 1` i indeksiranje arraya je krhko (lako izađe van granica).
+                                    // Puno sigurnije: pratiti pročitane po `id`-u (Set), bez indeksiranja.
                                     neprocitan[clanak.rawValue - 1] = false
                                     
                                 } label: {
@@ -291,11 +344,14 @@ struct ContentView: View {
                     ScrollView {
                         VStack {
                             ForEach(rijeci, id: \.self) { word in
-                                if (word != "") {
+                                if (word != "") { // Swift style: `if` ne koristi zagrade oko uvjeta.
                                     WordleRed(rijec: word, tocna: tocne[trenutna])
                                 }
                             }
-                            
+
+                            // HW2 (wordle): "Trenutni unos" treba biti zasebna View komponenta s `@Binding` na `rijec`.
+                            // Ona unutar sebe prikazuje 5 kvadrata i briše slovo na dodir (remove(at:)),
+                            // bez dupliranja skoro istog koda 5 puta.
                             HStack {
                                 Button {
                                     if (jedan != "") {
@@ -310,6 +366,7 @@ struct ContentView: View {
                                 
                                 Button {
                                     if (dva != "") {
+                                        // HW2 (wordle): Ovo je primjer ponavljanja logike; idealno izdvojiti u funkciju ili (bolje) u View komponentu za unos.
                                         rijec = String(rijec.prefix(1) + rijec.dropFirst(2))
                                     }
                                 } label: {
@@ -403,8 +460,10 @@ struct ContentView: View {
                         }
                     Button {
                         if (rijec.count == 5) {
-                            
+                            // HW2 (wordle - validacija): Dobro je imati uvjet duljine 5, ali korisnik treba povratnu informaciju:
+                            // ili onemogući gumb dok unos nije 5 slova, ili prikaži `alert` za nevaljan unos.
                             rijeci.append(rijec)
+                            // HW2 (wordle): Nakon slanja pokušaja treba očistiti trenutni unos (npr. `rijec = ""`) da UX bude ispravan.
                         }
                     } label: {
                         Text("Posalji")
